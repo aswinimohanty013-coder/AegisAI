@@ -65,6 +65,9 @@ export default function App() {
   const [titleBounds, setTitleBounds] = useState(null);
   const [activePage, setActivePage] = useState("landing");
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => Boolean(window.matchMedia?.("(max-width: 639px)")?.matches)
+  );
   const consoleCardRef = useRef(null);
   const landingRef = useRef(null);
   const transitionTimerRef = useRef(null);
@@ -94,6 +97,15 @@ export default function App() {
     const timer = setTimeout(() => setShowTagline(true), 650);
     return () => clearTimeout(timer);
   }, [activePage, showTagline]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 639px)");
+    if (!mq) return undefined;
+    const onChange = (event) => setIsMobile(event.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   useEffect(() => {
     return () => clearTimeout(transitionTimerRef.current);
@@ -179,7 +191,7 @@ export default function App() {
         <section
           id="landing-hero"
           ref={landingRef}
-          className={`relative min-h-[100dvh] w-full flex flex-col items-center justify-between overflow-hidden bg-black px-6 pt-6 pb-5 transition-all duration-500 ease-out ${
+          className={`relative min-h-[100dvh] w-full flex flex-col items-center justify-between overflow-hidden bg-black px-4 sm:px-6 pt-5 sm:pt-6 pb-5 transition-all duration-500 ease-out ${
             isTransitioning
               ? "opacity-0 scale-[0.985] blur-[2px] pointer-events-none"
               : "opacity-100 scale-100"
@@ -207,10 +219,10 @@ export default function App() {
             />
           </div>
 
-          <div className="relative z-10 w-full max-w-6xl flex items-center justify-between gap-3">
+          <div className="relative z-10 w-full max-w-6xl flex flex-wrap items-center justify-between gap-2">
             <span
               data-crosshair-target
-              className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full border bg-slate-950/70 backdrop-blur-md ${heroTheme.classes}`}
+              className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1 rounded-full border bg-slate-950/70 backdrop-blur-md ${heroTheme.classes}`}
             >
               <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
               <GradientText colors={LANDING_GRADIENT} animationSpeed={5} variant="flow" glow={0.3}>
@@ -219,7 +231,7 @@ export default function App() {
             </span>
             <span
               data-crosshair-target
-              className="text-xs px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30"
+              className="text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30"
             >
               <GradientText colors={["#34d399", "#22d3ee", "#38bdf8"]} animationSpeed={5} variant="flow" glow={0.3}>
                 ● Gateway Active
@@ -228,31 +240,31 @@ export default function App() {
           </div>
 
           <div className="relative z-10 w-full max-w-6xl flex flex-col items-center justify-end mt-auto">
-            <div className="relative h-[124px] sm:h-[140px] w-full text-slate-100">
+            <div className="relative h-[112px] sm:h-[140px] w-full text-slate-100">
               <ParticleText
                 text="NullVrick"
-                particleSize={2.2}
-                density={4}
-                color="#38bdf8"
+                particleSize={isMobile ? 2.4 : 2.3}
+                density={3}
+                color={isMobile ? "#f0f9ff" : "#e0f2fe"}
                 highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
                 highlightMode="gradient"
                 shape="circle"
                 intro="spiral"
-                scatter={135}
+                scatter={isMobile ? 100 : 135}
                 gatherDuration={1600}
                 stagger={400}
                 clickBurst
                 burstStrength={1}
                 pointerRepel={40}
                 repelRadius={120}
-                idleDrift={0.7}
+                idleDrift={isMobile ? 0.2 : 0.5}
                 trigger="mount"
-                fontSize="clamp(2.5rem, 6.8vw, 4.65rem)"
+                fontSize="clamp(2.85rem, 11.5vw, 4.7rem)"
                 fontWeight={800}
                 fontFamily="inherit"
-                glow
-                centerOffsetX={-24}
-                style={{ minHeight: "124px" }}
+                glow={!isMobile}
+                centerOffsetX={isMobile ? -18 : -24}
+                style={{ minHeight: isMobile ? "112px" : "140px" }}
                 onBoundsChange={setTitleBounds}
               />
               {titleBounds && (
@@ -271,14 +283,14 @@ export default function App() {
               )}
             </div>
 
-            <div className="relative -mt-4 h-[64px] sm:h-[72px] w-full text-slate-300">
+            <div className="relative -mt-3 h-[60px] sm:h-[72px] w-full text-slate-300">
               {showTagline && (
                 <ParticleText
                   text="prompts makes easier"
-                  particleSize={1.6}
+                  particleSize={isMobile ? 1.9 : 1.75}
                   density={2}
-                  color="#38bdf8"
-                  highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#2dd4bf"}
+                  color={isMobile ? "#f8fafc" : "#e0f2fe"}
+                  highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : isMobile ? "#38bdf8" : "#2dd4bf"}
                   highlightMode="gradient"
                   shape="circle"
                   intro="rain"
@@ -288,18 +300,18 @@ export default function App() {
                   burstStrength={0.8}
                   pointerRepel={32}
                   repelRadius={95}
-                  idleDrift={0.45}
+                  idleDrift={isMobile ? 0.1 : 0.28}
                   trigger="mount"
-                  fontSize="clamp(1.1rem, 2.5vw, 1.7rem)"
-                  fontWeight={600}
+                  fontSize="clamp(1.25rem, 5.2vw, 1.75rem)"
+                  fontWeight={isMobile ? 700 : 600}
                   fontFamily="inherit"
-                  glow
-                  style={{ minHeight: "64px" }}
+                  glow={!isMobile}
+                  style={{ minHeight: isMobile ? "60px" : "72px" }}
                 />
               )}
             </div>
 
-            <div className="mt-2 flex flex-col items-center gap-2">
+            <div className="mt-2 flex flex-col items-center gap-2 text-center">
               <SpecularButton
                 size="md"
                 radius={28}
@@ -326,15 +338,15 @@ export default function App() {
                 </GradientText>
                 <ArrowRight className="w-4 h-4 text-cyan-300" />
               </SpecularButton>
-              <p className="text-xs">
-                <GradientText colors={["#94a3b8", "#38bdf8", "#a78bfa"]} animationSpeed={7} variant="linear" glow={0.15}>
+              <p className="text-xs text-center">
+                <GradientText colors={["#cbd5e1", "#38bdf8", "#a78bfa"]} animationSpeed={7} variant="linear" glow={0.15}>
                   Move cursor to repel · Click particles to burst
                 </GradientText>
               </p>
             </div>
 
-            <div className="mt-3 w-full flex items-center justify-center text-xs">
-              <GradientText colors={["#94a3b8", "#38bdf8", "#2dd4bf"]} animationSpeed={7} variant="linear" glow={0.15}>
+            <div className="mt-3 w-full flex items-center justify-center text-center text-xs px-2">
+              <GradientText colors={["#cbd5e1", "#38bdf8", "#2dd4bf"]} animationSpeed={7} variant="linear" glow={0.15}>
                 Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard
               </GradientText>
             </div>
@@ -486,7 +498,7 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <form onSubmit={runPromptInspection} className="flex gap-3">
+              <form onSubmit={runPromptInspection} className="flex flex-col sm:flex-row gap-3">
                 <input
                   type="text"
                   value={prompt}
@@ -497,7 +509,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="bg-cyan-600 hover:bg-cyan-500 px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition"
+                  className="bg-cyan-600 hover:bg-cyan-500 px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition"
                 >
                   <Send className="w-4 h-4"/> Inspect Prompt
                 </button>
