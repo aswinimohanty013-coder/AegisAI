@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, Sparkles, ArrowRight, ArrowLeft, Mail } from "lucide-react";
-import ParticleText from "./components/ParticleText";
 import SpecularButton from "./components/SpecularButton";
 import AnimatedContent from "./components/AnimatedContent";
 import LaserFlow from "./components/LaserFlow";
@@ -8,6 +7,8 @@ import Crosshair from "./components/Crosshair";
 import GradientText from "./components/GradientText";
 import GradientASCII from "./components/GradientASCII";
 import FluidGlassCard from "./components/FluidGlassCard";
+import StrokeText from "./components/StrokeText";
+import RotatingText from "./components/RotatingText";
 
 const LANDING_GRADIENT = ["#38bdf8", "#a78bfa", "#2dd4bf"];
 
@@ -62,7 +63,6 @@ export default function App() {
   const [stats, setStats] = useState({ total_inspected: 0, blocked_threats: 0, avg_latency_ms: 0 });
   const [lastResult, setLastResult] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [titleBounds, setTitleBounds] = useState(null);
   const [activePage, setActivePage] = useState("landing");
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isMobile, setIsMobile] = useState(
@@ -71,9 +71,6 @@ export default function App() {
   const consoleCardRef = useRef(null);
   const landingRef = useRef(null);
   const transitionTimerRef = useRef(null);
-  const [showTagline, setShowTagline] = useState(
-    () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
-  );
 
   const fetchTelemetry = async () => {
     try {
@@ -91,12 +88,6 @@ export default function App() {
     const interval = setInterval(fetchTelemetry, 3000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    if (activePage !== "landing" || showTagline) return undefined;
-    const timer = setTimeout(() => setShowTagline(true), 650);
-    return () => clearTimeout(timer);
-  }, [activePage, showTagline]);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(max-width: 639px)");
@@ -159,18 +150,10 @@ export default function App() {
     : 0;
 
   const heroTheme = HERO_THEMES[lastResult?.status] || HERO_THEMES.DEFAULT;
-  const titleHeight = titleBounds ? Math.max(28, titleBounds.bottom - titleBounds.top) : 0;
-  const lockBoxSize = Math.round(Math.min(54, Math.max(32, titleHeight * 0.72)));
-  const lockLeft = titleBounds ? Math.min(titleBounds.right + 14, titleBounds.width - lockBoxSize - 12) : 0;
-  const lockTop = titleBounds ? (titleBounds.top + titleBounds.bottom) / 2 : 0;
 
   const navigateToPage = (targetPage) => {
     if (targetPage === activePage || isTransitioning) return;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (targetPage === "landing") {
-      setTitleBounds(null);
-      setShowTagline(Boolean(reduceMotion));
-    }
     if (reduceMotion) {
       setActivePage(targetPage);
       window.scrollTo({ top: 0 });
@@ -240,75 +223,54 @@ export default function App() {
           </div>
 
           <div className="relative z-10 w-full max-w-6xl flex flex-col items-center justify-end mt-auto">
-            <div className="relative h-[112px] sm:h-[140px] w-full text-slate-100">
-              <ParticleText
+            <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-full px-2 mb-1">
+              <StrokeText
                 text="NullVrick"
-                particleSize={isMobile ? 2.4 : 2.3}
-                density={3}
-                color={isMobile ? "#f0f9ff" : "#e0f2fe"}
-                highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
-                highlightMode="gradient"
-                shape="circle"
-                intro="spiral"
-                scatter={isMobile ? 100 : 135}
-                gatherDuration={1600}
-                stagger={400}
-                clickBurst
-                burstStrength={1}
-                pointerRepel={40}
-                repelRadius={120}
-                idleDrift={isMobile ? 0.2 : 0.5}
+                strokeColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
+                fillColor={lastResult?.status === "BLOCKED" ? "#ffe4e6" : "#e0f2fe"}
+                strokeStyle="solid"
+                strokeWidth={1.6}
+                drawDuration={1.5}
+                fillDelay={0.18}
+                stagger={0.05}
+                ease="power2.out"
                 trigger="mount"
-                fontSize="clamp(2.85rem, 11.5vw, 4.7rem)"
+                fillMode="wipe"
+                wipeFrom="left"
+                fontSize={isMobile ? 64 : 92}
                 fontWeight={800}
-                fontFamily="inherit"
-                glow={!isMobile}
-                centerOffsetX={isMobile ? -18 : -24}
-                style={{ minHeight: isMobile ? "112px" : "140px" }}
-                onBoundsChange={setTitleBounds}
+                letterSpacing={-2}
+                hoverRedraw
+                shadow
+                shadowColor="#38bdf8"
+                className="stroke-text--inline"
+                style={{ maxWidth: "calc(100% - 56px)" }}
               />
-              {titleBounds && (
-                <div
-                  aria-hidden="true"
-                  style={{
-                    left: `${lockLeft}px`,
-                    top: `${lockTop}px`,
-                    width: `${lockBoxSize}px`,
-                    height: `${lockBoxSize}px`,
-                  }}
-                  className={`pointer-events-none absolute -translate-y-1/2 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
-                >
-                  <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
-                </div>
-              )}
+              <div
+                aria-hidden="true"
+                className={`shrink-0 w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
+              >
+                <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
+              </div>
             </div>
 
-            <div className="relative -mt-3 h-[60px] sm:h-[72px] w-full text-slate-300">
-              {showTagline && (
-                <ParticleText
-                  text="prompts makes easier"
-                  particleSize={isMobile ? 1.9 : 1.75}
-                  density={2}
-                  color={isMobile ? "#f8fafc" : "#e0f2fe"}
-                  highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : isMobile ? "#38bdf8" : "#2dd4bf"}
-                  highlightMode="gradient"
-                  shape="circle"
-                  intro="rain"
-                  gatherDuration={1500}
-                  stagger={460}
-                  clickBurst
-                  burstStrength={0.8}
-                  pointerRepel={32}
-                  repelRadius={95}
-                  idleDrift={isMobile ? 0.1 : 0.28}
-                  trigger="mount"
-                  fontSize="clamp(1.25rem, 5.2vw, 1.75rem)"
-                  fontWeight={isMobile ? 700 : 600}
-                  fontFamily="inherit"
-                  glow={!isMobile}
-                  style={{ minHeight: isMobile ? "60px" : "72px" }}
-                />
-              )}
+            <div className="mt-1 mb-2 flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-semibold tracking-tight">
+              <GradientText colors={LANDING_GRADIENT} animationSpeed={4} variant="flow" glow={0.3}>
+                prompts makes
+              </GradientText>
+              <RotatingText
+                texts={["easier", "safer", "trusted", "faster"]}
+                effect="slide"
+                direction="up"
+                highlight
+                highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a855f7"}
+                staggerFrom="last"
+                staggerDuration={0.025}
+                splitLevelClassName="overflow-hidden pb-0.5 sm:pb-1"
+                mainClassName="px-2.5 sm:px-3 py-0.5 rounded-lg font-bold shadow-[0_0_22px_rgba(168,85,247,0.35)]"
+                rotationInterval={2200}
+                animatePresenceInitial
+              />
             </div>
 
             <div className="mt-2 flex flex-col items-center gap-2 text-center">
