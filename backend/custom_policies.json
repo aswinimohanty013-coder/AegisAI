@@ -1,0 +1,13 @@
+{
+  "blocked_keywords": [
+    "project_apollo_secret",
+    "confidential_roadmap_2027"
+  ],
+  "restricted_tools": [
+    "execute_shell",
+    "run_bash",
+    "delete_file",
+    "drop_database",
+    "transfer_funds"
+  ]
+}
