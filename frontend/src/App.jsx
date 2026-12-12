@@ -1,6 +1,15 @@
-import React, { useState, useEffect } from "react";
-import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, RotateCcw, Sparkles } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, Sparkles, ArrowRight, ArrowLeft, Mail } from "lucide-react";
 import ParticleText from "./components/ParticleText";
+import SpecularButton from "./components/SpecularButton";
+import AnimatedContent from "./components/AnimatedContent";
+import LaserFlow from "./components/LaserFlow";
+import Crosshair from "./components/Crosshair";
+import GradientText from "./components/GradientText";
+import GradientASCII from "./components/GradientASCII";
+import FluidGlassCard from "./components/FluidGlassCard";
+
+const LANDING_GRADIENT = ["#38bdf8", "#a78bfa", "#2dd4bf"];
 
 const API_BASE = "https://aegisai-gateway-hv3d.onrender.com";
 
@@ -10,18 +19,21 @@ const HERO_THEMES = {
     label: "Perimeter Alert · Threat Blocked",
     classes: "bg-rose-500/10 text-rose-400 border-rose-500/30",
     glowClasses: "from-rose-500/15 via-transparent to-amber-500/10",
+    lockClasses: "bg-rose-500/15 border-rose-400/40 text-rose-300 shadow-[0_0_24px_rgba(251,113,133,0.25)]",
   },
   ALLOWED: {
     highlightColor: "#34d399",
     label: "Perimeter Verified · Traffic Clean",
     classes: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
     glowClasses: "from-emerald-500/15 via-transparent to-cyan-500/10",
+    lockClasses: "bg-emerald-500/15 border-emerald-400/40 text-emerald-300 shadow-[0_0_24px_rgba(52,211,153,0.25)]",
   },
   DEFAULT: {
     highlightColor: "#22d3ee",
     label: "Zero-Trust AI Perimeter",
     classes: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
     glowClasses: "from-cyan-500/15 via-transparent to-emerald-500/10",
+    lockClasses: "bg-cyan-500/15 border-cyan-400/40 text-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.25)]",
   },
 };
 
@@ -50,8 +62,15 @@ export default function App() {
   const [stats, setStats] = useState({ total_inspected: 0, blocked_threats: 0, avg_latency_ms: 0 });
   const [lastResult, setLastResult] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [particleIntro, setParticleIntro] = useState("scan");
-  const [particleReplay, setParticleReplay] = useState(0);
+  const [titleBounds, setTitleBounds] = useState(null);
+  const [activePage, setActivePage] = useState("landing");
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const consoleCardRef = useRef(null);
+  const landingRef = useRef(null);
+  const transitionTimerRef = useRef(null);
+  const [showTagline, setShowTagline] = useState(
+    () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
 
   const fetchTelemetry = async () => {
     try {
@@ -68,6 +87,16 @@ export default function App() {
     fetchTelemetry();
     const interval = setInterval(fetchTelemetry, 3000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (activePage !== "landing" || showTagline) return undefined;
+    const timer = setTimeout(() => setShowTagline(true), 650);
+    return () => clearTimeout(timer);
+  }, [activePage, showTagline]);
+
+  useEffect(() => {
+    return () => clearTimeout(transitionTimerRef.current);
   }, []);
 
   const runPromptInspection = async (e) => {
@@ -118,106 +147,277 @@ export default function App() {
     : 0;
 
   const heroTheme = HERO_THEMES[lastResult?.status] || HERO_THEMES.DEFAULT;
+  const titleHeight = titleBounds ? Math.max(28, titleBounds.bottom - titleBounds.top) : 0;
+  const lockBoxSize = Math.round(Math.min(54, Math.max(32, titleHeight * 0.72)));
+  const lockLeft = titleBounds ? Math.min(titleBounds.right + 14, titleBounds.width - lockBoxSize - 12) : 0;
+  const lockTop = titleBounds ? (titleBounds.top + titleBounds.bottom) / 2 : 0;
+
+  const navigateToPage = (targetPage) => {
+    if (targetPage === activePage || isTransitioning) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (targetPage === "landing") {
+      setTitleBounds(null);
+      setShowTagline(Boolean(reduceMotion));
+    }
+    if (reduceMotion) {
+      setActivePage(targetPage);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    setIsTransitioning(true);
+    clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = setTimeout(() => {
+      setActivePage(targetPage);
+      setIsTransitioning(false);
+      window.scrollTo({ top: 0 });
+    }, 420);
+  };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 font-sans">
-      <header className="max-w-6xl mx-auto flex flex-wrap items-center justify-between border-b border-slate-800 pb-4 mb-6 gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
-            <Shield className="w-7 h-7 text-emerald-400"/>
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">NullVrick Security Infrastructure</h1>
-            <p className="text-xs text-slate-400">Zero-Trust LLM Firewall, Autonomous Agent Guard & Real-Time DLP</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-            v0.4.0 Enterprise SOC
-          </span>
-          <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            ● Gateway Active
-          </span>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto space-y-6">
-        <section className="relative overflow-hidden bg-slate-900 border border-slate-800 rounded-2xl">
-          <div
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${heroTheme.glowClasses}`}
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans overflow-x-clip">
+      {activePage === "landing" ? (
+        <section
+          id="landing-hero"
+          ref={landingRef}
+          className={`relative min-h-[100dvh] w-full flex flex-col items-center justify-between overflow-hidden bg-black px-6 pt-6 pb-5 transition-all duration-500 ease-out ${
+            isTransitioning
+              ? "opacity-0 scale-[0.985] blur-[2px] pointer-events-none"
+              : "opacity-100 scale-100"
+          }`}
+        >
+          <Crosshair
+            containerRef={landingRef}
+            color="#38bdf8"
+            targetEffect="lock"
+            thickness={1}
+            opacity={0.85}
+            smoothing={0.35}
+            showCoordinates
           />
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${heroTheme.classes}`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {heroTheme.label}
-            </span>
-            <div className="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-lg border border-slate-800">
-              {["scan", "gather", "spiral", "rain"].map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setParticleIntro(mode);
-                    setParticleReplay((count) => count + 1);
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-xs capitalize transition ${
-                    particleIntro === mode
-                      ? "bg-cyan-600 text-white font-medium"
-                      : "text-slate-400 hover:text-slate-100"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setParticleReplay((count) => count + 1)}
-                title="Replay particle intro"
-                className="p-1 text-slate-400 hover:text-slate-100 rounded-md transition"
-                aria-label="Replay particle intro"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="relative z-10 h-[240px] sm:h-[260px] w-full text-slate-100">
-            <ParticleText
-              key={`${particleIntro}-${particleReplay}`}
-              text="NULLVRICK"
-              particleSize={2}
-              density={4}
-              color="currentColor"
-              highlightColor={heroTheme.highlightColor}
-              highlightMode="motion"
-              shape="circle"
-              intro={particleIntro}
-              scatter={180}
-              gatherDuration={1600}
-              stagger={420}
-              clickBurst
-              burstStrength={1}
-              pointerRepel={40}
-              repelRadius={120}
-              idleDrift={0.7}
-              trigger="mount"
-              fontSize="clamp(2.75rem, 9vw, 6.25rem)"
-              fontWeight={800}
-              fontFamily="inherit"
-              glow
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <GradientASCII
+              colors={["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"]}
+              shape="horizon"
+              characters=" =+xX0S8#@"
+              cellSize={18}
+              density={0.8}
+              scale={0.52}
+              softness={0.42}
+              glow={0.25}
             />
           </div>
 
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 pb-3.5 text-xs text-slate-400 border-t border-slate-800/70 pt-2.5">
-            <span>Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard</span>
-            <span className="text-slate-500">Move cursor to repel · Click to pulse</span>
+          <div className="relative z-10 w-full max-w-6xl flex items-center justify-between gap-3">
+            <span
+              data-crosshair-target
+              className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full border bg-slate-950/70 backdrop-blur-md ${heroTheme.classes}`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+              <GradientText colors={LANDING_GRADIENT} animationSpeed={5} variant="flow" glow={0.3}>
+                {heroTheme.label}
+              </GradientText>
+            </span>
+            <span
+              data-crosshair-target
+              className="text-xs px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30"
+            >
+              <GradientText colors={["#34d399", "#22d3ee", "#38bdf8"]} animationSpeed={5} variant="flow" glow={0.3}>
+                ● Gateway Active
+              </GradientText>
+            </span>
+          </div>
+
+          <div className="relative z-10 w-full max-w-6xl flex flex-col items-center justify-end mt-auto">
+            <div className="relative h-[124px] sm:h-[140px] w-full text-slate-100">
+              <ParticleText
+                text="NullVrick"
+                particleSize={2.2}
+                density={4}
+                color="#38bdf8"
+                highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
+                highlightMode="gradient"
+                shape="circle"
+                intro="spiral"
+                scatter={135}
+                gatherDuration={1600}
+                stagger={400}
+                clickBurst
+                burstStrength={1}
+                pointerRepel={40}
+                repelRadius={120}
+                idleDrift={0.7}
+                trigger="mount"
+                fontSize="clamp(2.5rem, 6.8vw, 4.65rem)"
+                fontWeight={800}
+                fontFamily="inherit"
+                glow
+                centerOffsetX={-24}
+                style={{ minHeight: "124px" }}
+                onBoundsChange={setTitleBounds}
+              />
+              {titleBounds && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    left: `${lockLeft}px`,
+                    top: `${lockTop}px`,
+                    width: `${lockBoxSize}px`,
+                    height: `${lockBoxSize}px`,
+                  }}
+                  className={`pointer-events-none absolute -translate-y-1/2 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
+                >
+                  <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
+                </div>
+              )}
+            </div>
+
+            <div className="relative -mt-4 h-[64px] sm:h-[72px] w-full text-slate-300">
+              {showTagline && (
+                <ParticleText
+                  text="prompts makes easier"
+                  particleSize={1.6}
+                  density={2}
+                  color="#38bdf8"
+                  highlightColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#2dd4bf"}
+                  highlightMode="gradient"
+                  shape="circle"
+                  intro="rain"
+                  gatherDuration={1500}
+                  stagger={460}
+                  clickBurst
+                  burstStrength={0.8}
+                  pointerRepel={32}
+                  repelRadius={95}
+                  idleDrift={0.45}
+                  trigger="mount"
+                  fontSize="clamp(1.1rem, 2.5vw, 1.7rem)"
+                  fontWeight={600}
+                  fontFamily="inherit"
+                  glow
+                  style={{ minHeight: "64px" }}
+                />
+              )}
+            </div>
+
+            <div className="mt-2 flex flex-col items-center gap-2">
+              <SpecularButton
+                size="md"
+                radius={28}
+                tint="#22d3ee"
+                tintOpacity={0.1}
+                blur={10}
+                textColor="#f1f5f9"
+                lineColor={heroTheme.highlightColor}
+                baseColor="#475569"
+                intensity={1.15}
+                idleIntensity={0.4}
+                shineSize={12}
+                shineFade={36}
+                thickness={1.4}
+                glow={1}
+                followMouse
+                proximity={260}
+                autoAnimate
+                speed={0.35}
+                onClick={() => navigateToPage("detector")}
+              >
+                <GradientText colors={LANDING_GRADIENT} animationSpeed={4} variant="flow" glow={0.35}>
+                  Open Prompt Detection
+                </GradientText>
+                <ArrowRight className="w-4 h-4 text-cyan-300" />
+              </SpecularButton>
+              <p className="text-xs">
+                <GradientText colors={["#94a3b8", "#38bdf8", "#a78bfa"]} animationSpeed={7} variant="linear" glow={0.15}>
+                  Move cursor to repel · Click particles to burst
+                </GradientText>
+              </p>
+            </div>
+
+            <div className="mt-3 w-full flex items-center justify-center text-xs">
+              <GradientText colors={["#94a3b8", "#38bdf8", "#2dd4bf"]} animationSpeed={7} variant="linear" glow={0.15}>
+                Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard
+              </GradientText>
+            </div>
           </div>
         </section>
+      ) : (
+        <section
+          id="prompt-detection"
+          className={`min-h-screen flex flex-col bg-slate-950 transition-all duration-400 ease-out ${
+            isTransitioning ? "opacity-0 scale-[0.985] pointer-events-none" : "opacity-100 scale-100"
+          }`}
+        >
+          <AnimatedContent
+            trigger="mount"
+            distance={28}
+            direction="vertical"
+            duration={0.65}
+            ease="power3.out"
+            initialOpacity={0}
+            animateOpacity
+            blur={6}
+            once
+            className="min-h-screen flex flex-col"
+          >
+            <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-6 py-4">
+              <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => navigateToPage("landing")}
+                  className="flex items-center gap-3 text-left group"
+                >
+                  <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl group-hover:border-cyan-500/40 transition">
+                    <Shield className="w-7 h-7 text-emerald-400"/>
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                      NullVrick Security Infrastructure
+                      <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400 group-hover:text-cyan-400 transition">
+                        <ArrowLeft className="w-3.5 h-3.5" /> Home
+                      </span>
+                    </h1>
+                    <p className="text-xs text-slate-400">Zero-Trust LLM Firewall, Autonomous Agent Guard & Real-Time DLP</p>
+                  </div>
+                </button>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+                    v0.4.0 Enterprise SOC
+                  </span>
+                  <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    ● Gateway Active
+                  </span>
+                </div>
+              </div>
+            </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+            <div className="relative flex-1 overflow-hidden px-4 sm:px-8 pt-28 sm:pt-36 pb-10">
+              <div className="pointer-events-none absolute inset-0 z-20">
+                <LaserFlow
+                  surfaceRef={consoleCardRef}
+                  beamPosition={0.5}
+                  color="#38bdf8"
+                  intensity={1.7}
+                  beamWidth={1.45}
+                  flare={1.45}
+                  spread={2.1}
+                  spill={1.2}
+                  fog={0.22}
+                  dust={1.4}
+                  streaks={1.4}
+                  dots={0.9}
+                  pulse={1.4}
+                  speed={1.4}
+                  waterfall
+                  intro
+                />
+              </div>
+
+              <main
+                ref={consoleCardRef}
+                className="relative z-10 max-w-6xl mx-auto rounded-2xl bg-slate-950/90 border border-slate-800/90 p-5 sm:p-6 shadow-2xl space-y-6"
+              >
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
             <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
               <span>Total Inspected</span>
               <Activity className="w-4 h-4 text-cyan-400"/>
@@ -417,7 +617,30 @@ export default function App() {
             </table>
           </div>
         </div>
-      </main>
+              </main>
+
+              <footer className="relative z-30 max-w-6xl mx-auto mt-6 mb-4">
+                <FluidGlassCard className="px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div className="flex items-center gap-2.5 text-slate-100">
+                      <span className="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.85)]" />
+                      <span className="text-slate-300">developed by</span>
+                      <span className="font-semibold tracking-wider text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">ASWINI</span>
+                    </div>
+                    <a
+                      href="mailto:aswinimohanty@013.gmail.com"
+                      className="inline-flex items-center gap-2 text-cyan-200 hover:text-white font-medium transition drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]"
+                    >
+                      <Mail className="w-4 h-4 text-cyan-300" />
+                      <span>aswinimohanty@013.gmail.com</span>
+                    </a>
+                  </div>
+                </FluidGlassCard>
+              </footer>
+            </div>
+          </AnimatedContent>
+        </section>
+      )}
     </div>
   );
 }

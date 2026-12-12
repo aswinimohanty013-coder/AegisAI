@@ -1,0 +1,110 @@
+.fluid-glass-card {
+  --fg-x: 50%;
+  --fg-y: 50%;
+  --fg-active: 0;
+
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  isolation: isolate;
+  background: linear-gradient(
+    135deg,
+    rgba(6, 12, 28, 0.82) 0%,
+    rgba(10, 20, 42, 0.76) 50%,
+    rgba(8, 16, 36, 0.84) 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.28),
+    0 20px 44px -18px rgba(0, 0, 0, 0.85);
+}
+
+.fluid-glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(56, 189, 248, 0.45),
+    rgba(167, 139, 250, 0.4),
+    rgba(45, 212, 191, 0.42),
+    rgba(255, 255, 255, 0.22)
+  );
+  background-size: 220% 220%;
+  animation: fluidGlassRim 9s ease-in-out infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.fluid-glass-card__liquid {
+  position: absolute;
+  inset: -40%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 38% 60% at 24% 40%, rgba(56, 189, 248, 0.22), transparent 68%),
+    radial-gradient(ellipse 36% 58% at 76% 58%, rgba(167, 139, 250, 0.2), transparent 68%),
+    radial-gradient(ellipse 40% 52% at 52% 82%, rgba(45, 212, 191, 0.18), transparent 70%);
+  filter: blur(20px);
+  animation: fluidGlassDrift 11s ease-in-out infinite alternate;
+}
+
+.fluid-glass-card__refract {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: calc(0.35 + var(--fg-active) * 0.65);
+  background: radial-gradient(
+    240px circle at var(--fg-x) var(--fg-y),
+    rgba(255, 255, 255, 0.2),
+    rgba(56, 189, 248, 0.12) 38%,
+    transparent 72%
+  );
+  transition: opacity 0.35s ease;
+}
+
+.fluid-glass-card__body {
+  position: relative;
+  z-index: 2;
+}
+
+@keyframes fluidGlassDrift {
+  0% {
+    transform: translate(-4%, -3%) scale(1);
+  }
+  50% {
+    transform: translate(4%, 3%) scale(1.06);
+  }
+  100% {
+    transform: translate(-2%, 4%) scale(1.02);
+  }
+}
+
+@keyframes fluidGlassRim {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid-glass-card::before,
+  .fluid-glass-card__liquid {
+    animation: none;
+  }
+}

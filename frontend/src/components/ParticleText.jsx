@@ -70,7 +70,9 @@ const ParticleText = ({
   fontFamily = 'inherit',
   glow = true,
   className = '',
-  style
+  style,
+  centerOffsetX = 0,
+  onBoundsChange
 }) => {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
@@ -99,7 +101,9 @@ const ParticleText = ({
       fontSize,
       fontWeight,
       fontFamily,
-      glow
+      glow,
+      centerOffsetX,
+      onBoundsChange
     };
     wakeRef.current();
   });
@@ -150,7 +154,7 @@ const ParticleText = ({
       !s.fontFamily || s.fontFamily === 'inherit'
         ? window.getComputedStyle(container).fontFamily || 'sans-serif'
         : s.fontFamily;
-    const layoutKey = s => [s.text, s.fontSize, s.fontWeight, family(s), s.density].join('|');
+    const layoutKey = s => [s.text, s.fontSize, s.fontWeight, family(s), s.density, s.centerOffsetX].join('|');
     const sizeKey = () => {
       const rect = container.getBoundingClientRect();
       return `${Math.floor(rect.width)}x${Math.floor(rect.height)}@${Math.min(window.devicePixelRatio || 1, 2)}`;
@@ -587,13 +591,14 @@ const ParticleText = ({
       const imageData = offCtx.getImageData(0, 0, offscreen.width, offscreen.height);
       const targets = [];
       const sampleStep = Math.max(2, Math.floor(s.density));
+      const offsetX = Number(s.centerOffsetX) || 0;
 
       for (let y = 0; y < offscreen.height; y += sampleStep) {
         for (let x = 0; x < offscreen.width; x += sampleStep) {
           const alpha = imageData.data[(y * offscreen.width + x) * 4 + 3];
           if (alpha > 40) {
             targets.push({
-              x: nextWidth / 2 - offscreen.width / 2 + x,
+              x: nextWidth / 2 - offscreen.width / 2 + x + offsetX,
               y: nextHeight / 2 - offscreen.height / 2 + y,
               alpha: alpha / 255
             });
@@ -629,6 +634,14 @@ const ParticleText = ({
         bounds.left = bounds.right = width / 2;
         bounds.top = bounds.bottom = height / 2;
       }
+      settingsRef.current?.onBoundsChange?.({
+        left: bounds.left,
+        right: bounds.right,
+        top: bounds.top,
+        bottom: bounds.bottom,
+        width,
+        height
+      });
 
       particles = selected.map((target, index) => {
         const seed = ((index * 9301 + 49297) % 233280) / 233280;
