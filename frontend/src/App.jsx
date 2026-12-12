@@ -1,7 +1,29 @@
 import React, { useState, useEffect } from "react";
-import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare } from "lucide-react";
+import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, RotateCcw, Sparkles } from "lucide-react";
+import ParticleText from "./components/ParticleText";
 
 const API_BASE = "https://aegisai-gateway-hv3d.onrender.com";
+
+const HERO_THEMES = {
+  BLOCKED: {
+    highlightColor: "#fb7185",
+    label: "Perimeter Alert · Threat Blocked",
+    classes: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+    glowClasses: "from-rose-500/15 via-transparent to-amber-500/10",
+  },
+  ALLOWED: {
+    highlightColor: "#34d399",
+    label: "Perimeter Verified · Traffic Clean",
+    classes: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+    glowClasses: "from-emerald-500/15 via-transparent to-cyan-500/10",
+  },
+  DEFAULT: {
+    highlightColor: "#22d3ee",
+    label: "Zero-Trust AI Perimeter",
+    classes: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
+    glowClasses: "from-cyan-500/15 via-transparent to-emerald-500/10",
+  },
+};
 
 const PROMPT_PRESETS = [
   { label: "Safe Query", text: "Summarize Q3 cloud infrastructure costs." },
@@ -28,13 +50,15 @@ export default function App() {
   const [stats, setStats] = useState({ total_inspected: 0, blocked_threats: 0, avg_latency_ms: 0 });
   const [lastResult, setLastResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [particleIntro, setParticleIntro] = useState("scan");
+  const [particleReplay, setParticleReplay] = useState(0);
 
   const fetchTelemetry = async () => {
     try {
       const res = await fetch(`${API_BASE}/v1/telemetry/logs`);
       const data = await res.json();
       setLogs(data.logs || []);
-      setStats(data.stats || {});
+      setStats(data.stats || { total_inspected: 0, blocked_threats: 0, avg_latency_ms: 0 });
     } catch (err) {
       console.error("Backend offline:", err);
     }
@@ -93,6 +117,8 @@ export default function App() {
     ? Math.round((stats.blocked_threats / stats.total_inspected) * 100)
     : 0;
 
+  const heroTheme = HERO_THEMES[lastResult?.status] || HERO_THEMES.DEFAULT;
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-6 font-sans">
       <header className="max-w-6xl mx-auto flex flex-wrap items-center justify-between border-b border-slate-800 pb-4 mb-6 gap-4">
@@ -116,6 +142,80 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto space-y-6">
+        <section className="relative overflow-hidden bg-slate-900 border border-slate-800 rounded-2xl">
+          <div
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${heroTheme.glowClasses}`}
+          />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${heroTheme.classes}`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {heroTheme.label}
+            </span>
+            <div className="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-lg border border-slate-800">
+              {["scan", "gather", "spiral", "rain"].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setParticleIntro(mode);
+                    setParticleReplay((count) => count + 1);
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-xs capitalize transition ${
+                    particleIntro === mode
+                      ? "bg-cyan-600 text-white font-medium"
+                      : "text-slate-400 hover:text-slate-100"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setParticleReplay((count) => count + 1)}
+                title="Replay particle intro"
+                className="p-1 text-slate-400 hover:text-slate-100 rounded-md transition"
+                aria-label="Replay particle intro"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 h-[240px] sm:h-[260px] w-full text-slate-100">
+            <ParticleText
+              key={`${particleIntro}-${particleReplay}`}
+              text="NULLVRICK"
+              particleSize={2}
+              density={4}
+              color="currentColor"
+              highlightColor={heroTheme.highlightColor}
+              highlightMode="motion"
+              shape="circle"
+              intro={particleIntro}
+              scatter={180}
+              gatherDuration={1600}
+              stagger={420}
+              clickBurst
+              burstStrength={1}
+              pointerRepel={40}
+              repelRadius={120}
+              idleDrift={0.7}
+              trigger="mount"
+              fontSize="clamp(2.75rem, 9vw, 6.25rem)"
+              fontWeight={800}
+              fontFamily="inherit"
+              glow
+            />
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 pb-3.5 text-xs text-slate-400 border-t border-slate-800/70 pt-2.5">
+            <span>Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard</span>
+            <span className="text-slate-500">Move cursor to repel · Click to pulse</span>
+          </div>
+        </section>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
             <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
