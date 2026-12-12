@@ -57,6 +57,7 @@ const StrokeText = ({
   hoverRedraw = false,
   shadow = false,
   shadowColor,
+  delay = 0,
   className = '',
   style = {}
 }) => {
@@ -219,6 +220,7 @@ const StrokeText = ({
     let timeline = null;
     let scrollTrigger = null;
     let redraw = null;
+    let delayCall = null;
     const listeners = [];
 
     const listen = handler => {
@@ -242,6 +244,8 @@ const StrokeText = ({
           once: true,
           onEnter: () => timeline?.play(0)
         });
+      } else if (delay > 0) {
+        delayCall = gsap.delayedCall(delay, () => timeline?.play(0));
       } else {
         timeline.play(0);
       }
@@ -271,6 +275,7 @@ const StrokeText = ({
     return () => {
       listeners.forEach(handler => root.removeEventListener('pointerenter', handler));
       scrollTrigger?.kill();
+      delayCall?.kill();
       timeline?.kill();
       redraw?.kill();
       march?.kill();
@@ -291,7 +296,9 @@ const StrokeText = ({
     dashPeriod,
     marching,
     hoverRedraw,
+    shadow,
     castShadow,
+    delay,
     lift,
     fontSize
   ]);

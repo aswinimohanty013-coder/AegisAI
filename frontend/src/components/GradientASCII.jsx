@@ -439,6 +439,7 @@ const GradientASCII = ({
   scrambleRadius = 0.1,
   clickEffect = 'wave',
   intro = true,
+  introDuration = INTRO_SECONDS,
   lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
@@ -471,6 +472,7 @@ const GradientASCII = ({
     scrambleRadius: clamp(scrambleRadius, 0.02, 0.4),
     clickEffect: CLICK_EFFECTS[clickEffect] ?? 1,
     intro,
+    introDuration: Math.max(0.1, Number(introDuration) || INTRO_SECONDS),
     lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
     dpr
@@ -759,7 +761,7 @@ const GradientASCII = ({
         time += dt * s.speed * 0.5;
         glyphTime += dt * Math.max(s.speed, 0.15);
       }
-      if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
+      if (introClock < 1) introClock = Math.min(1, introClock + dt / s.introDuration);
       grainClock += dt;
       if (!reduce && grainClock > 1 / 24) {
         grainClock = 0;
