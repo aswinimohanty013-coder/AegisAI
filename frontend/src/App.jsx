@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, Sparkles, ArrowRight, ArrowLeft, Mail } from "lucide-react";
 import SpecularButton from "./components/SpecularButton";
 import AnimatedContent from "./components/AnimatedContent";
@@ -9,6 +9,7 @@ import GradientASCII from "./components/GradientASCII";
 import FluidGlassCard from "./components/FluidGlassCard";
 import StrokeText from "./components/StrokeText";
 import RotatingText from "./components/RotatingText";
+import GlassSurface from "./components/GlassSurface";
 
 const LANDING_GRADIENT = ["#38bdf8", "#a78bfa", "#2dd4bf"];
 
@@ -70,6 +71,13 @@ export default function App() {
   );
   const consoleCardRef = useRef(null);
   const landingRef = useRef(null);
+  const asciiWrapRef = useRef(null);
+  const perimeterBadgeRef = useRef(null);
+  const gatewayBadgeRef = useRef(null);
+  const headlineRef = useRef(null);
+  const sublineRef = useRef(null);
+  const ctaRef = useRef(null);
+  const footerLineRef = useRef(null);
   const transitionTimerRef = useRef(null);
 
   const fetchTelemetry = async () => {
@@ -101,6 +109,78 @@ export default function App() {
   useEffect(() => {
     return () => clearTimeout(transitionTimerRef.current);
   }, []);
+
+  useLayoutEffect(() => {
+    if (activePage !== "landing") return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return undefined;
+
+    const anims = [];
+    const run = (el, keyframes, options) => {
+      if (!el?.animate) return;
+      anims.push(el.animate(keyframes, { fill: "backwards", ...options }));
+    };
+
+    // 1. Slow-motion upward reveal of the blue ASCII character wave first
+    run(
+      asciiWrapRef.current,
+      [
+        { opacity: 0, transform: "translateY(28%)" },
+        { opacity: 1, transform: "translateY(0%)" },
+      ],
+      { duration: 1700, delay: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+
+    // 2. ~1.9s Synthora-style Web Animations UI entrance sequence after wave rises
+    run(
+      gatewayBadgeRef.current,
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 500, delay: 1150, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    run(
+      perimeterBadgeRef.current,
+      [
+        { opacity: 0, transform: "scale(0.92)", clipPath: "inset(0 50% 0 50% round 9999px)" },
+        { opacity: 1, transform: "scale(1)", clipPath: "inset(-4px -4px -4px -4px round 9999px)" },
+      ],
+      { duration: 620, delay: 1280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    run(
+      headlineRef.current,
+      [
+        { opacity: 0, transform: "translateY(26px)", clipPath: "inset(100% -18px -18px -18px)" },
+        { opacity: 1, transform: "translateY(0px)", clipPath: "inset(-18px -18px -18px -18px)" },
+      ],
+      { duration: 720, delay: 1550, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+    );
+    run(
+      sublineRef.current,
+      [
+        { opacity: 0, transform: "translateY(22px)" },
+        { opacity: 1, transform: "translateY(0px)" },
+      ],
+      { duration: 560, delay: 2050, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    run(
+      ctaRef.current,
+      [
+        { opacity: 0, transform: "translateY(22px)" },
+        { opacity: 1, transform: "translateY(0px)" },
+      ],
+      { duration: 560, delay: 2300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    run(
+      footerLineRef.current,
+      [
+        { opacity: 0, transform: "translateY(16px)" },
+        { opacity: 1, transform: "translateY(0px)" },
+      ],
+      { duration: 500, delay: 2550, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+
+    return () => {
+      anims.forEach((anim) => anim.cancel());
+    };
+  }, [activePage]);
 
   const runPromptInspection = async (e) => {
     e.preventDefault();
@@ -189,7 +269,7 @@ export default function App() {
             smoothing={0.35}
             showCoordinates
           />
-          <div className="pointer-events-none absolute inset-0 z-0">
+          <div ref={asciiWrapRef} className="pointer-events-none absolute inset-0 z-0">
             <GradientASCII
               colors={["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"]}
               shape="horizon"
@@ -199,11 +279,13 @@ export default function App() {
               scale={0.52}
               softness={0.42}
               glow={0.25}
+              introDuration={3.2}
             />
           </div>
 
           <div className="relative z-10 w-full max-w-6xl flex flex-wrap items-center justify-between gap-2">
             <span
+              ref={perimeterBadgeRef}
               data-crosshair-target
               className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1 rounded-full border bg-slate-950/70 backdrop-blur-md ${heroTheme.classes}`}
             >
@@ -213,6 +295,7 @@ export default function App() {
               </GradientText>
             </span>
             <span
+              ref={gatewayBadgeRef}
               data-crosshair-target
               className="text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30"
             >
@@ -223,38 +306,52 @@ export default function App() {
           </div>
 
           <div className="relative z-10 w-full max-w-6xl flex flex-col items-center justify-end mt-auto">
-            <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-full px-2 mb-1">
-              <StrokeText
-                text="NullVrick"
-                strokeColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
-                fillColor={lastResult?.status === "BLOCKED" ? "#ffe4e6" : "#e0f2fe"}
-                strokeStyle="solid"
-                strokeWidth={1.6}
-                drawDuration={1.5}
-                fillDelay={0.18}
-                stagger={0.05}
-                ease="power2.out"
-                trigger="mount"
-                fillMode="wipe"
-                wipeFrom="left"
-                fontSize={isMobile ? 64 : 92}
-                fontWeight={800}
-                letterSpacing={-2}
-                hoverRedraw
-                shadow
-                shadowColor="#38bdf8"
-                className="stroke-text--inline"
-                style={{ maxWidth: "calc(100% - 56px)" }}
-              />
-              <div
-                aria-hidden="true"
-                className={`shrink-0 w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
+            <div ref={headlineRef} className="w-full flex justify-center">
+              <GlassSurface
+                width={isMobile ? "min(100%, 358px)" : "min(100%, 540px)"}
+                height="auto"
+                borderRadius={isMobile ? 26 : 34}
+                distortionScale={-200}
+                displace={0.5}
+                backgroundOpacity={0.08}
+                saturation={1.15}
+                className="mb-2"
               >
-                <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
-              </div>
+                <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-full px-2">
+                  <StrokeText
+                    text="NullVrick"
+                    strokeColor={lastResult?.status === "BLOCKED" ? heroTheme.highlightColor : "#a78bfa"}
+                    fillColor={lastResult?.status === "BLOCKED" ? "#ffe4e6" : "#e0f2fe"}
+                    strokeStyle="solid"
+                    strokeWidth={1.6}
+                    drawDuration={1.5}
+                    delay={1.55}
+                    fillDelay={0.18}
+                    stagger={0.05}
+                    ease="power2.out"
+                    trigger="mount"
+                    fillMode="wipe"
+                    wipeFrom="left"
+                    fontSize={isMobile ? 64 : 92}
+                    fontWeight={800}
+                    letterSpacing={-2}
+                    hoverRedraw
+                    shadow
+                    shadowColor="#38bdf8"
+                    className="stroke-text--inline"
+                    style={{ maxWidth: "calc(100% - 56px)" }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className={`shrink-0 w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
+                  >
+                    <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
+                  </div>
+                </div>
+              </GlassSurface>
             </div>
 
-            <div className="mt-1 mb-2 flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-semibold tracking-tight">
+            <div ref={sublineRef} className="mt-1 mb-2 flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-semibold tracking-tight">
               <GradientText colors={LANDING_GRADIENT} animationSpeed={4} variant="flow" glow={0.3}>
                 prompts makes
               </GradientText>
@@ -273,7 +370,7 @@ export default function App() {
               />
             </div>
 
-            <div className="mt-2 flex flex-col items-center gap-2 text-center">
+            <div ref={ctaRef} className="mt-2 flex flex-col items-center gap-2 text-center">
               <SpecularButton
                 size="md"
                 radius={28}
@@ -307,7 +404,7 @@ export default function App() {
               </p>
             </div>
 
-            <div className="mt-3 w-full flex items-center justify-center text-center text-xs px-2">
+            <div ref={footerLineRef} className="mt-3 w-full flex items-center justify-center text-center text-xs px-2">
               <GradientText colors={["#cbd5e1", "#38bdf8", "#2dd4bf"]} animationSpeed={7} variant="linear" glow={0.15}>
                 Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard
               </GradientText>
@@ -335,24 +432,35 @@ export default function App() {
           >
             <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-6 py-4">
               <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-                <button
-                  type="button"
-                  onClick={() => navigateToPage("landing")}
-                  className="flex items-center gap-3 text-left group"
+                <GlassSurface
+                  width="auto"
+                  height="auto"
+                  borderRadius={20}
+                  distortionScale={-160}
+                  displace={0.45}
+                  backgroundOpacity={0.08}
+                  saturation={1.2}
+                  className="max-w-full"
                 >
-                  <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl group-hover:border-cyan-500/40 transition">
-                    <Shield className="w-7 h-7 text-emerald-400"/>
-                  </div>
-                  <div>
-                    <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-                      NullVrick Security Infrastructure
-                      <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400 group-hover:text-cyan-400 transition">
-                        <ArrowLeft className="w-3.5 h-3.5" /> Home
-                      </span>
-                    </h1>
-                    <p className="text-xs text-slate-400">Zero-Trust LLM Firewall, Autonomous Agent Guard & Real-Time DLP</p>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateToPage("landing")}
+                    className="flex items-center gap-3 px-2 py-0.5 text-left group"
+                  >
+                    <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl group-hover:border-cyan-500/40 transition">
+                      <Shield className="w-7 h-7 text-emerald-400"/>
+                    </div>
+                    <div>
+                      <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                        NullVrick Security Infrastructure
+                        <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400 group-hover:text-cyan-400 transition">
+                          <ArrowLeft className="w-3.5 h-3.5" /> Home
+                        </span>
+                      </h1>
+                      <p className="text-xs text-slate-400">Zero-Trust LLM Firewall, Autonomous Agent Guard & Real-Time DLP</p>
+                    </div>
+                  </button>
+                </GlassSurface>
                 <div className="flex items-center gap-3">
                   <span className="text-xs px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
                     v0.4.0 Enterprise SOC
